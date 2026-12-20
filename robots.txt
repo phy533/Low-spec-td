@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://phy533.github.io/Low-spec-td/sitemap.xml

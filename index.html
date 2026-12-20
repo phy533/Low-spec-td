@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a1210">
+<title>저사양 타워 디펜스 — 3D 모던 밀리터리 타워 디펜스 (ALPHA v1.0.0)</title>
+<meta name="description" content="저사양 타워 디펜스 by Pickle — 폰 크롬에서 바로 즐기는 Three.js WebGL 3D 모던 밀리터리 타워 디펜스. MG·스나이퍼·미사일·레이저 4종 타워로 10개 웨이브와 보스 탱크를 막아라! Low-spec FPS 자매 프로젝트.">
+<meta name="keywords" content="저사양 타워 디펜스, Low-spec TD, 타워 디펜스, 3D 타워 디펜스, Three.js 게임, 웹 게임, 모바일 타워 디펜스, 모던 밀리터리">
+<meta property="og:title" content="저사양 타워 디펜스 — 3D 모던 밀리터리 타워 디펜스">
+<meta property="og:description" content="폰 크롬에서 바로 즐기는 Three.js WebGL 3D 타워 디펜스. 4종 타워 · 10 웨이브 + 엔드리스 · 보스 탱크!">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://phy533.github.io/Low-spec-td/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230c1712'/%3E%3Cpath d='M32 8l20 7v16c0 12-8.5 20.5-20 25C20.5 51.5 12 43 12 31V15z' fill='%232f7d4a' stroke='%237dff9a' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%237dff9a'/%3E%3Crect x='30' y='14' width='4' height='18' rx='2' fill='%23ffd166'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="저사양 타워 디펜스 전장"></canvas>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="off">
+    <div id="topbar">
+      <div class="tb-left">
+        <span class="chip ver" id="verTag">ALPHA v1.0.0</span>
+        <span class="chip lives" title="기지 내구도">❤ <b id="livesVal">20</b></span>
+        <span class="chip gold" title="골드">🪙 <b id="goldVal">400</b></span>
+        <span class="chip wave"><b id="waveVal">WAVE 0/10</b><small id="waveSub"></small></span>
+      </div>
+      <div class="tb-right">
+        <button class="hbtn next" id="btnNextWave" type="button"><span id="nextWaveTxt">▶ 웨이브 1 시작</span></button>
+        <button class="hbtn" id="btnSpeed" type="button" title="속도 1×/2×">1×</button>
+        <button class="hbtn" id="btnPause" type="button" title="일시정지">⏸</button>
+        <button class="hbtn" id="btnMute" type="button" title="소리 켜기/끄기">🔊</button>
+        <button class="hbtn" id="btnRot" type="button" title="시점 90° 회전">⟳</button>
+        <button class="hbtn" id="btnCam" type="button" title="시점 초기화">🎯</button>
+        <button class="hbtn danger" id="btnRestart" type="button" title="처음으로">↺</button>
+      </div>
+    </div>
+
+    <div id="bossBar">
+      <div class="boss-name" id="bossName">☠ 보스 탱크</div>
+      <div class="boss-track"><i id="bossFill"></i></div>
+    </div>
+
+    <!-- 선택한 타워 정보 패널 -->
+    <div id="towerPanel" class="hidden">
+      <div class="tp-head">
+        <span id="tpName">MG 포탑</span>
+        <span class="tp-lvl" id="tpLvl">Lv.1</span>
+        <button id="tpClose" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="tp-stats" id="tpStats"></div>
+      <div class="tp-row">
+        <button id="tpPriority" type="button" class="pbtn">타깃: 🎯 선두 우선</button>
+      </div>
+      <div class="tp-row">
+        <button id="tpUpgrade" type="button" class="ubtn">▲ 업그레이드</button>
+        <button id="tpSell" type="button" class="sbtn">↩ 회수</button>
+      </div>
+    </div>
+
+    <div id="towerbar">
+      <button class="card" data-type="mg" type="button" title="기관총 — 빠른 연사 단일 대상">
+        <span class="ic">🔫</span><span class="nm">MG 포탑</span><span class="cost">🪙 100</span>
+      </button>
+      <button class="card" data-type="sniper" type="button" title="저격 — 초장거리 고위력">
+        <span class="ic">🎯</span><span class="nm">스나이퍼</span><span class="cost">🪙 180</span>
+      </button>
+      <button class="card" data-type="missile" type="button" title="미사일 — 범위 폭발 피해">
+        <span class="ic">🚀</span><span class="nm">미사일</span><span class="cost">🪙 250</span>
+      </button>
+      <button class="card" data-type="laser" type="button" title="레이저 — 연속 관통 빔 · 장갑 둔화">
+        <span class="ic">🔆</span><span class="nm">레이저</span><span class="cost">🪙 380</span>
+      </button>
+    </div>
+
+    <div id="toast"></div>
+    <div id="floaters"></div>
+  </div>
+
+  <!-- ================= TITLE ================= -->
+  <section class="screen on" id="titleScreen">
+    <div class="ts-in">
+      <div class="ts-tag">LOW-SPEC FPS 세계관 · 모던 밀리터리 3D 타워 디펜스</div>
+      <h1>저사양 <span>타워 디펜스</span></h1>
+      <div class="ts-sub">LOW-SPEC TOWER DEFENSE · <b id="tsVer">ALPHA v1.0.0</b></div>
+      <div class="ts-how">
+        <div><i>🔫</i><span>타워를 골라 <b>초록 타일</b>에 배치</span></div>
+        <div><i>🌊</i><span><b>10개 웨이브</b>를 막아 기지(❤ 20) 사수</span></div>
+        <div><i>⚡</i><span>웨이브를 일찍 부르면 <b>보너스 골드</b></span></div>
+        <div><i>👆</i><span>드래그·핀치로 시점 회전 · 확대</span></div>
+      </div>
+      <button id="btnStart" class="big-btn" type="button">▶ 전장 시작</button>
+      <div class="ts-best" id="bestRecord">최고 기록: 아직 없음</div>
+    </div>
+  </section>
+
+  <!-- ================= PAUSE ================= -->
+  <section class="screen" id="pauseScreen">
+    <div class="panel-s">
+      <h2>⏸ 일시정지</h2>
+      <p class="p-note">잠깐 숨을 고르는 중…</p>
+      <div class="row">
+        <button id="btnResume" class="big-btn" type="button">▶ 계속하기</button>
+        <button id="btnPauseRestart" class="big-btn ghost" type="button">↺ 다시 시작</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= END ================= -->
+  <section class="screen" id="endScreen">
+    <div class="panel-s">
+      <h2 id="endTitle">☠ 기지 함락!</h2>
+      <p class="p-note" id="endStats"></p>
+      <button id="btnAgain" class="big-btn" type="button">↺ 다시 도전</button>
+      <button id="btnEndTitle" class="big-btn ghost" type="button">🏠 타이틀로</button>
+    </div>
+  </section>
+
+  <!-- ================= BOOT ================= -->
+  <div id="boot">
+    <div class="boot-in">
+      <div class="boot-logo">🛡 <b>저사양 타워 디펜스</b></div>
+      <div class="boot-bar"><i id="bootFill"></i></div>
+      <span id="bootTxt">불러오는 중…</span>
+      <span id="bootSub"></span>
+      <button id="bootRetry" type="button">다시 시도</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Three.js 로더 설정 — ES 모듈 빌드, unpkg → jsDelivr → cdnjs 순서로 대체 주소 시도 (한 곳당 10초 제한) */
+window.__TD_LIBS__ = [
+  { name: 'three', global: 'THREE', urls: [
+    'https://unpkg.com/three@0.160.0/build/three.module.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js'
+  ] }
+];
+</script>
+<script src="js/game.js" onerror="window.__tdScriptError=true"></script>
+<script>
+(function () {
+  var boot = document.getElementById('boot');
+  var txt = document.getElementById('bootTxt'), sub = document.getElementById('bootSub');
+  var fill = document.getElementById('bootFill'), retry = document.getElementById('bootRetry');
+  function say(t, s) { if (t != null) txt.textContent = t; if (s != null) sub.textContent = s; }
+  function fail(msg, detail) {
+    if (window.__tdBootErr) return;
+    window.__tdBootErr = msg;
+    boot.classList.add('err'); boot.classList.remove('done');
+    say(msg, detail || ''); retry.style.display = 'inline-block';
+    try { console.error('[boot]', msg, detail); } catch (e) {}
+  }
+  window.__tdBootFail = fail;
+  window.addEventListener('error', function (ev) {
+    if (!window.__tdReady && !window.__tdBootErr) fail('시작 중 오류가 났어요', (ev && ev.message) ? String(ev.message) : '');
+  });
+  retry.addEventListener('click', function () { location.reload(); });
+
+  /* ES 모듈 Three.js를 동적 import로 불러온다 (UMD three.min.js 의 deprecation 경고 없음) */
+  function importWithTimeout(url, ms) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () { if (done) return; done = true; reject(new Error('timeout')); }, ms);
+      import(url).then(function (mod) {
+        if (done) return; done = true; clearTimeout(timer); resolve(mod);
+      }, function (err) {
+        if (done) return; done = true; clearTimeout(timer); reject(err || new Error('import failed'));
+      });
+    });
+  }
+  function bootLib(lib) {
+    if (window[lib.global]) return Promise.resolve();
+    var i = 0;
+    function next() {
+      if (i >= lib.urls.length) return Promise.reject(new Error('all failed'));
+      return importWithTimeout(lib.urls[i++], 10000).then(function (mod) {
+        var T = (mod && mod.WebGLRenderer) ? mod : (mod && mod.default);
+        if (T && T.WebGLRenderer) { window[lib.global] = T; return; }
+        return next();
+      }, function () {
+        return next();
+      });
+    }
+    return next();
+  }
+
+  if (window.__tdScriptError || typeof window.__TD === 'undefined' || !window.__TD.init) {
+    fail('게임 파일(js/game.js)을 불러오지 못했어요', '네트워크를 확인하고 [다시 시도]를 눌러 주세요.');
+    return;
+  }
+  say('3D 엔진(Three.js) 불러오는 중…', ''); fill.style.width = '25%';
+  bootLib(window.__TD_LIBS__[0]).then(function () {
+    fill.style.width = '80%'; say('전장 건설 중…', '');
+    setTimeout(function () {
+      try {
+        window.__TD.init();
+        fill.style.width = '100%'; say('준비 완료!', '');
+        boot.classList.add('done');
+        setTimeout(function () { boot.style.display = 'none'; }, 450);
+      } catch (e) {
+        fail('전장을 건설하지 못했어요', (e && e.message) ? String(e.message) : '');
+      }
+    }, 30);
+  }, function () {
+    fail('3D 엔진(Three.js)을 불러오지 못했어요', '인터넷 연결을 확인하고 [다시 시도]를 눌러 주세요.');
+  });
+})();
+</script>
+</body>
+</html>
