@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a1210">
-<title>저사양 타워 디펜스 — 3D 모던 밀리터리 타워 디펜스 (ALPHA v1.0.0)</title>
+<title>저사양 타워 디펜스 — 3D 모던 밀리터리 타워 디펜스 (ALPHA v1.1.0)</title>
 <meta name="description" content="저사양 타워 디펜스 by Pickle — 폰 크롬에서 바로 즐기는 Three.js WebGL 3D 모던 밀리터리 타워 디펜스. MG·스나이퍼·미사일·레이저 4종 타워로 10개 웨이브와 보스 탱크를 막아라! Low-spec FPS 자매 프로젝트.">
 <meta name="keywords" content="저사양 타워 디펜스, Low-spec TD, 타워 디펜스, 3D 타워 디펜스, Three.js 게임, 웹 게임, 모바일 타워 디펜스, 모던 밀리터리">
 <meta property="og:title" content="저사양 타워 디펜스 — 3D 모던 밀리터리 타워 디펜스">
 <meta property="og:description" content="폰 크롬에서 바로 즐기는 Three.js WebGL 3D 타워 디펜스. 4종 타워 · 10 웨이브 + 엔드리스 · 보스 탱크!">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://phy533.github.io/Low-spec-td/">
+<link rel="canonical" href="https://phy533.github.io/Low-spec-td/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230c1712'/%3E%3Cpath d='M32 8l20 7v16c0 12-8.5 20.5-20 25C20.5 51.5 12 43 12 31V15z' fill='%232f7d4a' stroke='%237dff9a' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%237dff9a'/%3E%3Crect x='30' y='14' width='4' height='18' rx='2' fill='%23ffd166'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -23,7 +24,8 @@
   <div id="hud" class="off">
     <div id="topbar">
       <div class="tb-left">
-        <span class="chip ver" id="verTag">ALPHA v1.0.0</span>
+        <span class="chip ver" id="verTag">ALPHA v1.1.0</span>
+        <button class="chip acct-chip" id="btnHudAcct" type="button" title="계정 · TD 전적">👤 <span id="hudAcctTxt">게스트</span></button>
         <span class="chip lives" title="기지 내구도">❤ <b id="livesVal">20</b></span>
         <span class="chip gold" title="골드">🪙 <b id="goldVal">400</b></span>
         <span class="chip wave"><b id="waveVal">WAVE 0/10</b><small id="waveSub"></small></span>
@@ -85,7 +87,7 @@
     <div class="ts-in">
       <div class="ts-tag">LOW-SPEC FPS 세계관 · 모던 밀리터리 3D 타워 디펜스</div>
       <h1>저사양 <span>타워 디펜스</span></h1>
-      <div class="ts-sub">LOW-SPEC TOWER DEFENSE · <b id="tsVer">ALPHA v1.0.0</b></div>
+      <div class="ts-sub">LOW-SPEC TOWER DEFENSE · <b id="tsVer">ALPHA v1.1.0</b></div>
       <div class="ts-how">
         <div><i>🔫</i><span>타워를 골라 <b>초록 타일</b>에 배치</span></div>
         <div><i>🌊</i><span><b>10개 웨이브</b>를 막아 기지(❤ 20) 사수</span></div>
@@ -94,6 +96,28 @@
       </div>
       <button id="btnStart" class="big-btn" type="button">▶ 전장 시작</button>
       <div class="ts-best" id="bestRecord">최고 기록: 아직 없음</div>
+
+      <!-- 계정 (저사양 FPS 계정 그대로 · TD 기록은 따로 저장) -->
+      <div class="acct-box" id="titleAcct">
+        <div class="acct-guest" id="acctGuest">
+          <span class="acct-guest-txt">👤 게스트 플레이 중</span>
+          <button id="btnAcctOpen" class="acct-btn" type="button">🔑 로그인 / 회원가입</button>
+        </div>
+        <div class="acct-user hidden" id="acctUser">
+          <div class="acct-who">
+            <span class="acct-at" id="titleAt">@user</span>
+            <span class="acct-nick" id="titleNick">닉네임</span>
+            <button id="btnTitleAcct" class="acct-mini" type="button">계정</button>
+            <button id="btnTitleLogout" class="acct-mini danger" type="button">로그아웃</button>
+          </div>
+          <div class="acct-stats" id="titleStats">
+            <span>최고 웨이브 <b id="tsStatWave">0</b></span>
+            <span>최고 점수 <b id="tsStatScore">0</b></span>
+            <span>클리어 <b id="tsStatWins">0</b></span>
+            <span>플레이 <b id="tsStatGames">0</b></span>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -119,6 +143,47 @@
     </div>
   </section>
 
+  <!-- ================= ACCOUNT MODAL ================= -->
+  <section class="screen acct-modal" id="acctModal">
+    <div class="panel-s acct-panel">
+      <h2 id="acctModalTitle">🔑 계정</h2>
+      <p class="p-note" id="acctModalNote">저사양 FPS 계정으로 바로 로그인 — TD 기록은 따로 저장돼요.</p>
+
+      <!-- 로그인 / 회원가입 -->
+      <div id="acctFormWrap" class="acct-wrap">
+        <div class="acct-tabs" role="tablist">
+          <button id="tabLogin" class="acct-tab on" type="button" role="tab" aria-selected="true">로그인</button>
+          <button id="tabRegister" class="acct-tab" type="button" role="tab" aria-selected="false">회원가입</button>
+        </div>
+        <form id="acctForm" autocomplete="off" novalidate>
+          <input id="acctId" name="acctId" type="text" inputmode="text" placeholder="아이디 (영문·숫자 2~20자)" autocapitalize="none" autocorrect="off" autocomplete="username" spellcheck="false" maxlength="20">
+          <input id="acctPw" name="acctPw" type="password" placeholder="비밀번호 (4자 이상)" autocomplete="current-password" maxlength="64">
+          <input id="acctNick" name="acctNick" type="text" placeholder="닉네임 (선택 · 최대 12자)" maxlength="12" class="hidden">
+          <div class="acct-err" id="acctMsg" role="status"></div>
+          <button id="acctSubmit" class="big-btn acct-submit" type="submit">로그인</button>
+        </form>
+        <button id="acctClose" class="big-btn ghost" type="button">게스트로 계속</button>
+      </div>
+
+      <!-- 로그인 후 내 TD 기록 -->
+      <div id="acctProfileWrap" class="acct-wrap hidden">
+        <div class="acct-me"><span class="acct-at" id="pfAt">@user</span><span class="acct-nick" id="pfNick"></span></div>
+        <div class="acct-grid">
+          <div><small>최고 웨이브</small><b id="pfWave">0</b></div>
+          <div><small>최고 점수</small><b id="pfScore">0</b></div>
+          <div><small>클리어</small><b id="pfWins">0</b></div>
+          <div><small>플레이</small><b id="pfGames">0</b></div>
+          <div><small>총 처치</small><b id="pfKills">0</b></div>
+        </div>
+        <div class="acct-synced" id="pfSynced"></div>
+        <div class="row">
+          <button id="pfLogout" class="big-btn ghost" type="button">로그아웃</button>
+          <button id="pfClose" class="big-btn acct-submit acct-close-btn" type="button">닫기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ================= BOOT ================= -->
   <div id="boot">
     <div class="boot-in">
@@ -141,7 +206,8 @@ window.__TD_LIBS__ = [
   ] }
 ];
 </script>
-<script src="js/game.js" onerror="window.__tdScriptError=true"></script>
+<script src="js/db.js?v=2"></script>
+<script src="js/game.js?v=2" onerror="window.__tdScriptError=true"></script>
 <script>
 (function () {
   var boot = document.getElementById('boot');

@@ -1,7 +1,7 @@
 {
   "name": "저사양 타워 디펜스",
   "short_name": "저사양 TD",
-  "description": "폰 크롬에서 바로 즐기는 Three.js WebGL 3D 모던 밀리터리 타워 디펜스 (ALPHA v1.0.0)",
+  "description": "폰 크롬에서 바로 즐기는 Three.js WebGL 3D 모던 밀리터리 타워 디펜스 (ALPHA v1.1.0)",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

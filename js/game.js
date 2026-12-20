@@ -1,12 +1,12 @@
 /* ============================================================
-   저사양 타워 디펜스 — ALPHA v1.0.0
+   저사양 타워 디펜스 — ALPHA v1.1.0
    Three.js WebGL 3D 모던 밀리터리 타워 디펜스
    (Low-spec FPS 자매 프로젝트 · phy533)
    ============================================================ */
 (function () {
 'use strict';
 
-var VERSION = 'ALPHA v1.0.0';
+var VERSION = 'ALPHA v1.1.0';
 var CAM_FOV = 42;
 
 /* ================= 0. 맵 상수 & 경로 ================= */
@@ -129,7 +129,8 @@ var S = {
   wave: 0, waveActive: false, prepNext: 1, prepTime: 20, prepTotal: 20,
   waveTime: 0, spawnQueue: [], endless: false, kills: 0, leaks: 0,
   selectedCard: null, selectedTower: null, selectedTile: null, hoverTile: null,
-  best: 0, muted: false, uiT: 0, anyLaser: false
+  best: 0, muted: false, uiT: 0, anyLaser: false,
+  runScore: 0, runWon: false, runWinCounted: false, runCounted: true
 };
 
 /* ================= 3. 씬/렌더러 (init에서 생성) ================= */
@@ -645,6 +646,11 @@ function killEnemy(e, tower) {
   if (!e.alive) return;
   S.gold += e.reward;
   S.kills++;
+  S.runScore += e.reward;
+  if (acctSignedIn() && S.runScore > ACC.rec.best_score) {
+    ACC.rec.best_score = S.runScore;
+    scheduleSync(1500);
+  }
   if (tower) tower.kills++;
   spawnBoom(e.x, e.isBoss ? 1.1 * (e.def.scale || 1) : 0.5, e.z, e.isBoss ? 2.2 : 0.45);
   if (e.isBoss) { SFX.boom(); cam.shake = Math.max(cam.shake, 0.4); }
@@ -1065,6 +1071,7 @@ function startWave(n) {
   if (n === 10 || n % 5 === 0) SFX.alarm(); else SFX.waveStart();
   S.uiT = 0;
   updateHUD(true);
+  acctOnWaveStart();
 }
 
 function onWaveClear() {
@@ -1072,6 +1079,7 @@ function onWaveClear() {
   S.waveActive = false;
   var bonus = clearBonusFor(n);
   S.gold += bonus;
+  S.runScore += bonus;
   S.prepNext = n + 1;
   S.prepTime = 12; S.prepTotal = 12;
   SFX.waveClear();
@@ -1082,6 +1090,7 @@ function onWaveClear() {
     toast('WAVE ' + n + ' 클리어! +' + bonus + 'G', 1600);
   }
   if (n > S.best) { S.best = n; saveBest(); }
+  acctOnWaveClear(n);
   S.uiT = 0;
   updateHUD(true);
 }
@@ -1128,8 +1137,9 @@ function gameOver() {
   S.waveActive = false; S.spawnQueue = [];
   S.selectedCard = null; S.selectedTower = null; S.selectedTile = null;
   if (S.wave > S.best) { S.best = S.wave; saveBest(); }
+  finalizeRun();
   el.endTitle.textContent = '☠ 기지 함락!';
-  el.endStats.textContent = '도달: WAVE ' + S.wave + (S.wave > 10 ? ' (ENDLESS)' : '') + ' · 처치 ' + S.kills + ' · 남은 골드 ' + Math.floor(S.gold) + 'G';
+  el.endStats.textContent = '도달: WAVE ' + S.wave + (S.wave > 10 ? ' (ENDLESS)' : '') + ' · 처치 ' + S.kills + ' · 점수 ' + fmtNum(S.runScore) + ' · 남은 골드 ' + Math.floor(S.gold) + 'G';
   showScreen('endScreen');
   SFX.defeat();
   S.uiT = 0;
@@ -1163,6 +1173,7 @@ function resetGame() {
   S.prepNext = 1; S.prepTime = 20; S.prepTotal = 20;
   S.spawnQueue = []; S.waveTime = 0;
   S.kills = 0; S.leaks = 0;
+  S.runScore = 0; S.runWon = false; S.runWinCounted = false; S.runCounted = false;
   S.selectedCard = null; S.selectedTower = null; S.selectedTile = null; S.hoverTile = null;
   S.uiT = 0; cam.shake = 0;
   el.btnSpeed.textContent = '1×'; el.btnSpeed.classList.remove('act');
@@ -1172,6 +1183,7 @@ function resetGame() {
 
 function startGame() {
   SFX.ensure(); SFX.click();
+  finalizeRun();
   resetGame();
   showScreen(null);
   resetCamera();
@@ -1179,11 +1191,13 @@ function startGame() {
 }
 
 function toTitle() {
+  finalizeRun();
   clearField();
   S.phase = 'title';
   S.selectedCard = null; S.selectedTower = null; S.selectedTile = null; S.hoverTile = null;
   S.waveActive = false; S.spawnQueue = [];
-  el.bestRecord.textContent = S.best > 0 ? ('최고 기록: WAVE ' + S.best + ' 🏆') : '최고 기록: 아직 없음';
+  S.runCounted = true;
+  renderAccountUI();
   showScreen('titleScreen');
   updateSelectionVisuals(); refreshPanel(); updateHUD(true);
 }
@@ -1502,6 +1516,9 @@ function bindInput() {
   window.addEventListener('resize', function () { setTimeout(onResize, 40); });
   window.addEventListener('orientationchange', function () { setTimeout(onResize, 180); });
   document.addEventListener('keydown', function (ev) {
+    var tg = ev.target;
+    if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
+    if (ACC.open) { if (ev.key === 'Escape') { ev.preventDefault(); closeAcctModal(); } return; }
     if (S.phase === 'title') { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); startGame(); } return; }
     if (S.phase === 'over') { if (ev.key === 'Enter') startGame(); return; }
     if (ev.key === 'Escape') { if (S.phase === 'paused') togglePause(); else if (S.selectedCard || S.selectedTower || S.selectedTile) deselectAll(); else togglePause(); return; }
@@ -1531,6 +1548,22 @@ function bindInput() {
   el.tpUpgrade.addEventListener('click', upgradeSelected);
   el.tpSell.addEventListener('click', sellSelected);
   el.tpPriority.addEventListener('click', cyclePriority);
+
+  /* 계정 UI */
+  function wireAcct() {
+    if (el.btnAcctOpen) el.btnAcctOpen.addEventListener('click', function () { SFX.click(); openAcctModal('login'); });
+    if (el.btnTitleAcct) el.btnTitleAcct.addEventListener('click', function () { SFX.click(); openAcctModal(); });
+    if (el.btnHudAcct) el.btnHudAcct.addEventListener('click', function () { SFX.ensure(); SFX.click(); openAcctModal(); });
+    if (el.btnTitleLogout) el.btnTitleLogout.addEventListener('click', function () { SFX.click(); doAcctLogout(); });
+    if (el.pfLogout) el.pfLogout.addEventListener('click', function () { SFX.click(); doAcctLogout(); });
+    if (el.pfClose) el.pfClose.addEventListener('click', function () { SFX.click(); closeAcctModal(); });
+    if (el.acctClose) el.acctClose.addEventListener('click', function () { SFX.click(); closeAcctModal(); });
+    if (el.acctModal) el.acctModal.addEventListener('click', function (ev) { if (ev.target === el.acctModal) closeAcctModal(); });
+    if (el.tabLogin) el.tabLogin.addEventListener('click', function () { setAcctTab('login'); });
+    if (el.tabRegister) el.tabRegister.addEventListener('click', function () { setAcctTab('register'); });
+    if (el.acctForm) el.acctForm.addEventListener('submit', function (ev) { ev.preventDefault(); doAcctAuth(ACC.tab); });
+  }
+  wireAcct();
   for (var i = 0; i < cardEls.length; i++) {
     (function (btn) {
       btn.addEventListener('click', function () { selectCard(btn.getAttribute('data-type')); });
@@ -1689,6 +1722,304 @@ function updateHUD(force) {
   if (S.selectedTower) refreshPanel();
 }
 
+/* ================= 15. 계정 · TD 기록 (저사양 FPS 계정 연동) ================= */
+var ACC = {
+  open: false, tab: 'login', busy: false, autoPaused: false,
+  rec: null, syncing: false, pendingSync: false, lastSyncOk: null, lastSyncText: '', timer: 0
+};
+function zeroRec() { return { best_wave: 0, best_score: 0, wins: 0, games: 0, total_kills: 0 }; }
+function acctSignedIn() { return !!(window.TDDB && TDDB.signedIn()); }
+function fmtNum(n) {
+  n = Math.floor(Number(n) || 0);
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function fmtTime(ts) {
+  try {
+    var d = ts ? new Date(ts) : new Date();
+    if (isNaN(d.getTime())) return '';
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  } catch (e) { return ''; }
+}
+function mergeRec(p) {
+  if (!p) return;
+  if (!ACC.rec) ACC.rec = zeroRec();
+  ACC.rec.best_wave = Math.max(ACC.rec.best_wave, Number(p.best_wave) || 0);
+  ACC.rec.best_score = Math.max(ACC.rec.best_score, Number(p.best_score) || 0);
+  ACC.rec.wins = Math.max(ACC.rec.wins, Number(p.wins) || 0);
+  ACC.rec.games = Math.max(ACC.rec.games, Number(p.games) || 0);
+  ACC.rec.total_kills = Math.max(ACC.rec.total_kills, Number(p.total_kills) || 0);
+}
+function setAcctMsg(text, ok) {
+  if (!el.acctMsg) return;
+  el.acctMsg.textContent = text || '';
+  el.acctMsg.classList.toggle('ok', !!ok);
+}
+function renderAccountUI() {
+  if (!ACC.rec) ACC.rec = zeroRec();
+  var signed = acctSignedIn();
+  if (signed) {
+    var uname = TDDB.username(), nick = TDDB.displayName();
+    if (el.acctGuest) el.acctGuest.classList.add('hidden');
+    if (el.acctUser) el.acctUser.classList.remove('hidden');
+    if (el.titleAt) el.titleAt.textContent = '@' + uname;
+    if (el.titleNick) el.titleNick.textContent = (nick && nick !== uname) ? nick : '';
+    if (el.tsStatWave) el.tsStatWave.textContent = String(ACC.rec.best_wave);
+    if (el.tsStatScore) el.tsStatScore.textContent = fmtNum(ACC.rec.best_score);
+    if (el.tsStatWins) el.tsStatWins.textContent = String(ACC.rec.wins);
+    if (el.tsStatGames) el.tsStatGames.textContent = String(ACC.rec.games);
+    if (el.hudAcctTxt) el.hudAcctTxt.textContent = '@' + uname;
+  } else {
+    if (el.acctGuest) el.acctGuest.classList.remove('hidden');
+    if (el.acctUser) el.acctUser.classList.add('hidden');
+    if (el.hudAcctTxt) el.hudAcctTxt.textContent = '게스트';
+  }
+  if (el.btnHudAcct) el.btnHudAcct.classList.toggle('ok', signed);
+  if (el.bestRecord) {
+    if (signed) {
+      el.bestRecord.textContent = ACC.rec.best_wave > 0
+        ? ('내 최고 기록: WAVE ' + ACC.rec.best_wave + ' 🏆 · 점수 ' + fmtNum(ACC.rec.best_score))
+        : '내 기록: 아직 없음 — 첫 웨이브를 막아 보세요!';
+    } else {
+      el.bestRecord.textContent = S.best > 0 ? ('최고 기록: WAVE ' + S.best + ' 🏆') : '최고 기록: 아직 없음';
+    }
+  }
+  if (el.acctFormWrap) el.acctFormWrap.classList.toggle('hidden', signed);
+  if (el.acctProfileWrap) el.acctProfileWrap.classList.toggle('hidden', !signed);
+  if (el.acctModalTitle) el.acctModalTitle.textContent = signed ? '👤 내 TD 기록' : (ACC.tab === 'register' ? '📝 회원가입' : '🔑 로그인');
+  if (el.acctModalNote) el.acctModalNote.textContent = signed
+    ? '저사양 FPS 와 같은 계정이에요. TD 기록은 따로 저장·동기화됩니다.'
+    : '저사양 FPS(@denput 등) 계정으로 바로 로그인 — TD 기록은 따로 저장돼요.';
+  if (el.tabLogin) {
+    el.tabLogin.classList.toggle('on', ACC.tab === 'login');
+    el.tabLogin.setAttribute('aria-selected', ACC.tab === 'login' ? 'true' : 'false');
+    el.tabRegister.classList.toggle('on', ACC.tab === 'register');
+    el.tabRegister.setAttribute('aria-selected', ACC.tab === 'register' ? 'true' : 'false');
+  }
+  if (el.acctNick) el.acctNick.classList.toggle('hidden', ACC.tab !== 'register');
+  if (el.acctSubmit) { el.acctSubmit.textContent = ACC.tab === 'register' ? '회원가입' : '로그인'; el.acctSubmit.disabled = !!ACC.busy; }
+  if (signed) {
+    if (el.pfAt) el.pfAt.textContent = '@' + TDDB.username();
+    if (el.pfNick) el.pfNick.textContent = (TDDB.displayName() !== TDDB.username()) ? TDDB.displayName() : '';
+    if (el.pfWave) el.pfWave.textContent = String(ACC.rec.best_wave);
+    if (el.pfScore) el.pfScore.textContent = fmtNum(ACC.rec.best_score);
+    if (el.pfWins) el.pfWins.textContent = String(ACC.rec.wins);
+    if (el.pfGames) el.pfGames.textContent = String(ACC.rec.games);
+    if (el.pfKills) el.pfKills.textContent = fmtNum(ACC.rec.total_kills);
+    if (el.pfSynced) el.pfSynced.textContent = ACC.syncing ? '☁ 동기화 중…' : (ACC.lastSyncText || '');
+  }
+}
+function refreshAccountProfile() {
+  if (!acctSignedIn()) { renderAccountUI(); return Promise.resolve(null); }
+  return TDDB.profile().then(function (res) {
+    if (res && res.ok) {
+      mergeRec(res.profile);
+      ACC.lastSyncOk = true;
+      ACC.lastSyncText = '☁ 기록 불러옴 · 업데이트 ' + fmtTime(res.profile && res.profile.updated_at);
+      renderAccountUI();
+    } else {
+      if (res && res.needLogin) {
+        ACC.rec = zeroRec();
+        ACC.lastSyncText = '';
+        setAcctMsg((res && res.error) || '로그인이 만료됐어요. 다시 로그인해 주세요.', false);
+      } else if (res && res.error) {
+        setAcctMsg(res.error, false);
+      }
+      renderAccountUI();
+    }
+    return res;
+  });
+}
+function syncNow() {
+  if (!acctSignedIn() || !window.TDDB) return Promise.resolve(null);
+  if (ACC.syncing) { ACC.pendingSync = true; return Promise.resolve(null); }
+  ACC.syncing = true; ACC.pendingSync = false;
+  if (el.pfSynced) el.pfSynced.textContent = '☁ 동기화 중…';
+  var payload = {
+    best_wave: ACC.rec.best_wave, best_score: ACC.rec.best_score,
+    wins: ACC.rec.wins, games: ACC.rec.games, total_kills: ACC.rec.total_kills
+  };
+  return TDDB.sync(payload).then(function (res) {
+    ACC.syncing = false;
+    if (res && res.ok) {
+      mergeRec(res.profile);
+      ACC.lastSyncOk = true;
+      ACC.lastSyncText = '☁ 동기화됨 · ' + fmtTime();
+    } else {
+      ACC.lastSyncOk = false;
+      if (res && res.needLogin) {
+        ACC.rec = zeroRec();
+        ACC.lastSyncText = '';
+        setAcctMsg('로그인이 만료됐어요. 다시 로그인해 주세요.', false);
+      } else {
+        ACC.lastSyncText = '동기화 실패 — ' + ((res && res.error) || '잠시 뒤 다시 시도');
+      }
+    }
+    renderAccountUI();
+    if (ACC.pendingSync && acctSignedIn()) { ACC.pendingSync = false; return syncNow(); }
+    return res;
+  });
+}
+function scheduleSync(delay) {
+  if (!acctSignedIn()) return;
+  if (ACC.timer) clearTimeout(ACC.timer);
+  ACC.timer = setTimeout(function () { ACC.timer = 0; syncNow(); }, delay == null ? 900 : delay);
+}
+function openAcctModal(tab) {
+  if (!el.acctModal) return;
+  if (tab === 'login' || tab === 'register') ACC.tab = tab;
+  if (S.phase === 'playing') {
+    S.phase = 'paused'; ACC.autoPaused = true;
+    el.btnPause.textContent = '▶'; S.uiT = 0;
+  }
+  ACC.open = true;
+  el.acctModal.classList.add('on');
+  setAcctMsg('', false);
+  renderAccountUI();
+  if (acctSignedIn()) refreshAccountProfile();
+}
+function closeAcctModal() {
+  if (!ACC.open) return;
+  ACC.open = false;
+  if (el.acctModal) el.acctModal.classList.remove('on');
+  if (ACC.autoPaused && S.phase === 'paused') {
+    S.phase = 'playing'; S.uiT = 0;
+    if (el.btnPause) el.btnPause.textContent = '⏸';
+  }
+  ACC.autoPaused = false;
+  try { if (el.acctId) el.acctId.blur(); if (el.acctPw) el.acctPw.blur(); } catch (e) {}
+  renderAccountUI();
+}
+function setAcctTab(tab) {
+  ACC.tab = tab === 'register' ? 'register' : 'login';
+  try { SFX.click(); } catch (e) {}
+  setAcctMsg('', false);
+  if (el.acctPw) el.acctPw.setAttribute('autocomplete', ACC.tab === 'register' ? 'new-password' : 'current-password');
+  renderAccountUI();
+}
+function doAcctLogout() {
+  if (ACC.timer) { clearTimeout(ACC.timer); ACC.timer = 0; }
+  if (window.TDDB) TDDB.logout();
+  ACC.rec = zeroRec();
+  ACC.lastSyncText = ''; ACC.lastSyncOk = null; ACC.syncing = false; ACC.pendingSync = false;
+  ACC.tab = 'login';
+  if (el.acctPw) el.acctPw.value = '';
+  setAcctMsg('로그아웃했어요. 게스트로 계속 플레이할 수 있어요.', true);
+  renderAccountUI();
+}
+function doAcctAuth(mode) {
+  if (ACC.busy) return Promise.resolve(null);
+  if (!window.TDDB) { setAcctMsg('계정 모듈을 불러오지 못했어요', false); return Promise.resolve(null); }
+  var id = (el.acctId && el.acctId.value || '').trim().toLowerCase();
+  var pw = (el.acctPw && el.acctPw.value) || '';
+  var nick = (el.acctNick && el.acctNick.value || '').trim();
+  if (id.length < 2) { setAcctMsg('아이디는 2자 이상 입력해 주세요', false); try { el.acctId.focus(); } catch (e) {} return Promise.resolve(null); }
+  if (!/^[a-z0-9_.-]+$/.test(id)) { setAcctMsg('아이디는 영문 소문자·숫자·_ . - 만 쓸 수 있어요', false); try { el.acctId.focus(); } catch (e) {} return Promise.resolve(null); }
+  if (pw.length < 4) { setAcctMsg('비밀번호는 4자 이상 입력해 주세요', false); try { el.acctPw.focus(); } catch (e) {} return Promise.resolve(null); }
+  ACC.busy = true;
+  if (el.acctSubmit) el.acctSubmit.disabled = true;
+  setAcctMsg(mode === 'register' ? '가입 중…' : '로그인 중…', true);
+  renderAccountUI();
+  var call = mode === 'register' ? TDDB.register(id, pw, nick) : TDDB.login(id, pw);
+  return call.then(function (res) {
+    ACC.busy = false;
+    if (el.acctSubmit) el.acctSubmit.disabled = false;
+    if (!res || !res.ok) {
+      setAcctMsg((res && res.error) || '로그인에 실패했어요', false);
+      renderAccountUI();
+      return res;
+    }
+    ACC.rec = zeroRec();
+    if (mode === 'register' && S.best > 0) ACC.rec.best_wave = S.best;
+    if (el.acctPw) el.acctPw.value = '';
+    setAcctMsg('', false);
+    ACC.lastSyncText = ''; ACC.lastSyncOk = null;
+    renderAccountUI();
+    return refreshAccountProfile().then(function () {
+      if (!acctSignedIn()) return res;
+      setAcctMsg(mode === 'register' ? '회원가입 완료! TD 기록이 계정에 저장돼요 🎉' : '로그인 완료!', true);
+      if (mode === 'register' && ACC.rec.best_wave > 0) return syncNow();
+      return res;
+    });
+  });
+}
+function acctOnWaveStart() {
+  if (!acctSignedIn()) return;
+  var changed = false;
+  if (S.wave > ACC.rec.best_wave) { ACC.rec.best_wave = S.wave; changed = true; }
+  if (S.runScore > ACC.rec.best_score) { ACC.rec.best_score = S.runScore; changed = true; }
+  if (changed) { renderAccountUI(); scheduleSync(700); }
+}
+function acctOnWaveClear(n) {
+  if (n >= 10) S.runWon = true;
+  if (!acctSignedIn()) return;
+  if (S.runWon && !S.runWinCounted) { S.runWinCounted = true; ACC.rec.wins += 1; }
+  if (n > ACC.rec.best_wave) ACC.rec.best_wave = n;
+  if (S.runScore > ACC.rec.best_score) ACC.rec.best_score = S.runScore;
+  renderAccountUI();
+  scheduleSync(400);
+}
+/* 한 판이 끝났을 때(게임오버 · 다시 시작 · 타이틀 복귀) 딱 한 번 누적 기록에 반영 */
+function finalizeRun() {
+  if (S.runCounted) return;
+  S.runCounted = true;
+  if (S.wave <= 0 && S.kills <= 0 && S.runScore <= 0) return;
+  if (!acctSignedIn()) return;
+  if (S.runWon && !S.runWinCounted) { S.runWinCounted = true; ACC.rec.wins += 1; }
+  ACC.rec.games += 1;
+  ACC.rec.total_kills += S.kills;
+  if (S.wave > ACC.rec.best_wave) ACC.rec.best_wave = S.wave;
+  if (S.runScore > ACC.rec.best_score) ACC.rec.best_score = S.runScore;
+  renderAccountUI();
+  scheduleSync(150);
+}
+function initAccount() {
+  ACC.rec = zeroRec();
+  renderAccountUI();
+  if (acctSignedIn()) refreshAccountProfile();
+}
+
+/* ================= 15.5 화면 한 번 누르면 전체화면 ================= */
+var fsTry = { pending: false, last: 0 };
+function fsNow() {
+  return document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement || null;
+}
+function tryFullscreenOnce() {
+  try {
+    if (fsNow() || fsTry.pending) return false;
+    var t = performance.now();
+    if (t - fsTry.last < 350) return false;
+    fsTry.last = t;
+    var root = document.getElementById('app') || document.documentElement;
+    var fn = root.requestFullscreen || root.webkitRequestFullscreen || root.webkitRequestFullScreen || root.mozRequestFullScreen || root.msRequestFullscreen;
+    if (!fn && document.documentElement) {
+      root = document.documentElement;
+      fn = root.requestFullscreen || root.webkitRequestFullscreen || root.webkitRequestFullScreen || root.mozRequestFullScreen || root.msRequestFullscreen;
+    }
+    if (!fn) return false;
+    fsTry.pending = true;
+    var ret = fn.call(root);
+    if (ret && typeof ret.then === 'function') {
+      ret.then(function () { fsTry.pending = false; }, function () { fsTry.pending = false; });
+    } else {
+      setTimeout(function () { fsTry.pending = false; }, 600);
+    }
+    return true;
+  } catch (e) { fsTry.pending = false; return false; }
+}
+function bindFullscreenGesture() {
+  /* 캡처 단계에서 조용히 호출 — stopPropagation/preventDefault 하지 않아 버튼·타워 탭·드래그에 영향 없음 */
+  var opts = { capture: true, passive: true };
+  var fire = function () { tryFullscreenOnce(); };
+  if (window.PointerEvent) document.addEventListener('pointerdown', fire, opts);
+  else {
+    document.addEventListener('touchstart', fire, opts);
+    document.addEventListener('click', fire, opts);
+  }
+  document.addEventListener('fullscreenchange', function () { fsTry.pending = false; });
+  document.addEventListener('webkitfullscreenchange', function () { fsTry.pending = false; });
+}
+
 /* ================= 15. 초기화 & 루프 ================= */
 function initScene() {
   canvas = el.game;
@@ -1723,7 +2054,10 @@ function frame(now) {
 }
 
 function cacheEls() {
-  var ids = ['verTag', 'livesVal', 'goldVal', 'waveVal', 'waveSub', 'btnNextWave', 'nextWaveTxt', 'btnSpeed', 'btnPause', 'btnMute', 'btnRot', 'btnCam', 'btnRestart', 'bossBar', 'bossName', 'bossFill', 'towerPanel', 'tpName', 'tpLvl', 'tpStats', 'tpPriority', 'tpUpgrade', 'tpSell', 'tpClose', 'toast', 'floaters', 'titleScreen', 'btnStart', 'tsVer', 'bestRecord', 'pauseScreen', 'btnResume', 'btnPauseRestart', 'endScreen', 'endTitle', 'endStats', 'btnAgain', 'btnEndTitle', 'hud', 'game', 'topbar', 'towerbar'];
+  var ids = ['verTag', 'livesVal', 'goldVal', 'waveVal', 'waveSub', 'btnNextWave', 'nextWaveTxt', 'btnSpeed', 'btnPause', 'btnMute', 'btnRot', 'btnCam', 'btnRestart', 'bossBar', 'bossName', 'bossFill', 'towerPanel', 'tpName', 'tpLvl', 'tpStats', 'tpPriority', 'tpUpgrade', 'tpSell', 'tpClose', 'toast', 'floaters', 'titleScreen', 'btnStart', 'tsVer', 'bestRecord', 'pauseScreen', 'btnResume', 'btnPauseRestart', 'endScreen', 'endTitle', 'endStats', 'btnAgain', 'btnEndTitle', 'hud', 'game', 'topbar', 'towerbar',
+    'app', 'btnHudAcct', 'hudAcctTxt', 'titleAcct', 'acctGuest', 'acctUser', 'btnAcctOpen', 'titleAt', 'titleNick', 'btnTitleAcct', 'btnTitleLogout', 'tsStatWave', 'tsStatScore', 'tsStatWins', 'tsStatGames',
+    'acctModal', 'acctModalTitle', 'acctModalNote', 'acctFormWrap', 'tabLogin', 'tabRegister', 'acctForm', 'acctId', 'acctPw', 'acctNick', 'acctMsg', 'acctSubmit', 'acctClose',
+    'acctProfileWrap', 'pfAt', 'pfNick', 'pfWave', 'pfScore', 'pfWins', 'pfGames', 'pfKills', 'pfSynced', 'pfLogout', 'pfClose'];
   for (var i = 0; i < ids.length; i++) el[ids[i]] = document.getElementById(ids[i]);
   var cs = document.querySelectorAll('#towerbar .card');
   for (var j = 0; j < cs.length; j++) cardEls.push(cs[j]);
@@ -1742,8 +2076,10 @@ function init() {
   initScene();
   buildWorld();
   bindInput();
+  bindFullscreenGesture();
   onResize();
   resetCamera();
+  initAccount();
   toTitle();
   updateHUD(true);
   window.__TD_READY = true;
@@ -1790,11 +2126,35 @@ window.__TD = {
   },
   isBuildable: isBuildable,
   pathLen: PATH_LEN,
+  account: {
+    status: function () {
+      return {
+        available: !!window.TDDB,
+        signedIn: acctSignedIn(),
+        username: window.TDDB ? TDDB.username() : '',
+        displayName: window.TDDB ? TDDB.displayName() : '',
+        rec: { best_wave: ACC.rec.best_wave, best_score: ACC.rec.best_score, wins: ACC.rec.wins, games: ACC.rec.games, total_kills: ACC.rec.total_kills },
+        syncing: ACC.syncing, pendingSync: ACC.pendingSync, lastSyncOk: ACC.lastSyncOk, lastSyncText: ACC.lastSyncText,
+        modalOpen: ACC.open, tab: ACC.tab, busy: ACC.busy
+      };
+    },
+    open: function (tab) { openAcctModal(tab); return ACC.open; },
+    close: closeAcctModal,
+    refresh: function () { return refreshAccountProfile(); },
+    sync: function () { return syncNow(); },
+    logout: function () { doAcctLogout(); return true; }
+  },
+  fullscreen: {
+    active: function () { return !!fsNow(); },
+    element: function () { var f = fsNow(); return f ? (f.id || f.tagName) : null; },
+    request: tryFullscreenOnce
+  },
   debug: {
     addGold: function (n) { S.gold += n; updateHUD(true); return S.gold; },
     startWave: function (n) { if (S.phase === 'playing' && !S.waveActive) { S.prepNext = n; startWave(n); } return S.wave; },
     setPrep: function (sec) { S.prepTime = sec; return S.prepTime; },
     setLives: function (n) { S.lives = n; updateHUD(true); return S.lives; },
+    endGame: function () { if (S.phase === 'playing' || S.phase === 'paused') { S.lives = 0; gameOver(); } return S.phase; },
     killAll: function () { var es = enemies.slice(); for (var i = 0; i < es.length; i++) damageEnemy(es[i], 1e9, {}); return es.length; }
   }
 };

@@ -1,6 +1,6 @@
 # 🛡️ 저사양 타워 디펜스 (Low-spec TD)
 
-**ALPHA v1.0.0** — 폰 크롬에서 바로 즐기는 Three.js WebGL 3D 모던 밀리터리 타워 디펜스.
+**ALPHA v1.1.0** — 폰 크롬에서 바로 즐기는 Three.js WebGL 3D 모던 밀리터리 타워 디펜스.
 [저사양 FPS](https://phy533.github.io/Low-spec-fps/) 의 세계관을 잇는 자매 프로젝트입니다.
 
 - 🎮 바로 플레이: **https://phy533.github.io/Low-spec-td/**
@@ -38,12 +38,25 @@
 - Web Audio API 합성 효과음 🔊 / 🔇 (설정은 localStorage에 저장)
 - 세로(390×844)·가로(844×390) 모바일 화면 자동 대응, pixelRatio 최대 2 제한, 가벼운 로우폴리 모델
 
+## 계정 · TD 기록 (ALPHA v1.1.0)
+
+- **저사양 FPS 계정 그대로 로그인** — 같은 Supabase 프로젝트(`dnjgkkyntapevjbelfsz`)의 `game_accounts` · `fps_login` · `fps_register` 를 그대로 씁니다. `@denput` · `@putput` · 친구 계정도 이 화면에서 바로 로그인되고, 신규 회원가입(아이디 · 비밀번호 · 닉네임)도 됩니다.
+- **TD 기록은 따로** — `public.td_profiles` 테이블에 계정별로 저장합니다(최고 웨이브 · 최고 점수 · 클리어 수 · 플레이 판수 · 총 처치). RLS 켜짐 + `td_profile` / `td_sync` RPC 로만 접속하고, 서버가 `greatest()` 로 병합해 기록이 줄지 않습니다.
+- 타이틀 화면과 인게임 상단 **👤 계정** 버튼에서 로그인 · 회원가입 · 로그아웃 · 내 기록 확인이 가능하고, 게스트로도 그대로 플레이할 수 있습니다.
+- 웨이브 시작/진행 · 웨이브 클리어 · 게임오버 때마다 자동 동기화됩니다. (점수 = 처치 보상 + 웨이브 클리어 보너스 누적, 클리어 = 웨이브 10 클리어 1회)
+- SQL 원본: `db/schema.sql`
+
+## 전체화면 (ALPHA v1.1.0)
+
+- 화면을 처음 한 번 터치/클릭하면 `requestFullscreen()` 으로 전체화면에 들어갑니다. (브라우저가 거부하면 조용히 무시하고, 이미 전체화면이면 다시 부르지 않습니다. 버튼 · 타워 선택 · 드래그 시점 회전은 그대로 동작합니다.)
+
 ## 기술
 
 - Three.js r160 (ES 모듈 빌드, unpkg → jsDelivr → cdnjs 자동 대체 로드)
-- 빌드 도구 없이 정적 파일만으로 동작 (index.html · css/style.css · js/game.js)
+- 빌드 도구 없이 정적 파일만으로 동작 (index.html · css/style.css · js/db.js · js/game.js)
 - GitHub Pages (`gh-pages` 브랜치) 배포
 
 ## 변경 기록
 
+- **ALPHA v1.1.0** (2026-12-21) — 🔗 저사양 FPS 계정 그대로 연동(로그인·회원가입·로그아웃·내 TD 기록 모달) · TD 전용 기록 `td_profiles` + `td_profile`/`td_sync` RPC 자동 동기화 · 📱 화면 첫 터치로 전체화면 진입 · sitemap `lastmod` 갱신 · canonical 링크 추가
 - **ALPHA v1.0.0** (2026-12-20) — 첫 공개 빌드: 3D 전장 · 4종 타워 · 10 웨이브 + 엔드리스 · 보스 2종 · HUD/패널/효과음 완비
