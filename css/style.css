@@ -175,7 +175,7 @@ button { font-family: inherit; cursor: pointer; color: var(--ink); }
   transition: transform .06s, filter .12s;
 }
 .tp-row button:active { transform: scale(.95); }
-.ubtn { background: linear-gradient(180deg, var(--g-d2), var(--g-d)); border: 1px solid var(--g); color: #fff; }
+.tp-row .ubtn { flex: 1.55; background: linear-gradient(180deg, var(--g-d2), var(--g-d)); border: 1px solid var(--g); color: #fff; }
 .ubtn.dis { background: rgba(40, 52, 46, .8); border-color: rgba(255, 255, 255, .15); color: var(--dim); }
 .sbtn { background: rgba(120, 42, 32, .62); border: 1px solid rgba(255, 120, 100, .5); color: #ffb9ae; }
 .pbtn { background: rgba(26, 50, 60, .85); border: 1px solid rgba(66, 230, 255, .42); color: #bdf3ff; }

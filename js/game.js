@@ -1635,7 +1635,7 @@ function refreshPanel() {
   if (t.lvl >= 2) { up.textContent = '★ 최고 레벨'; up.disabled = true; up.classList.add('dis'); }
   else {
     var cost = def.upCost[t.lvl + 1];
-    up.textContent = '▲ Lv.' + (t.lvl + 2) + ' 업그레이드 ' + cost + 'G';
+    up.textContent = '▲ 업그레이드 ' + cost + 'G';
     var poor = S.gold < cost;
     up.disabled = poor; up.classList.toggle('dis', poor);
   }
